@@ -1,7 +1,7 @@
-"""Trim Arm's toolchain release for one host to what an RP2040 or RP2350 build runs and links (of ~1 GB,
-~205 MB), add the licences of what that keeps from Arm's source snapshot, and archive it. Arm's files are copied
-unchanged: GCC finds its programs, binutils, headers and libraries relative to bin/arm-none-eabi-gcc,
-so the trimmed root runs wherever it is copied, like the full one."""
+"""Trim Arm's toolchain release for one host (~1 GB) to what a build for the chips of components.MULTILIBS runs
+and links (README has the sizes), add the licences of what that keeps from Arm's source snapshot, and archive it.
+Arm's files are copied unchanged: GCC finds its programs, binutils, headers and libraries relative to
+bin/arm-none-eabi-gcc, so the trimmed root runs wherever it is copied, like the full one."""
 
 import tarfile
 import zipfile
@@ -70,8 +70,10 @@ Arm GNU Toolchain {release} for arm-none-eabi, {host}: Arm's own build, unmodifi
 \tsha256 {sha256}
 
 trimmed by simee ({repo})
-to what a build for the {chips} runs and links: the C and C++ drivers,
-binutils, cc1, cc1plus and LTO, and newlib, libstdc++ and libgcc for the multilibs {multilibs}.
+to what a build for the
+{chips}
+runs and links: the C and C++ drivers, binutils, cc1, cc1plus and LTO, and newlib, libstdc++ and libgcc for the
+multilibs {multilibs}.
 The manifest file next to this one is Arm's record of how it configured each component.
 
 """

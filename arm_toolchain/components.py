@@ -4,6 +4,7 @@ publishes next to each download), and how the release names its assets."""
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Iterable
 
 from toolchain_bundle import cache as cache
 from toolchain_bundle.fetch import Fetch, cached_file, fetch_url
@@ -63,19 +64,30 @@ SHIPPED = ("binutils-gdb", "gcc", "newlib-cygwin", "gmp", "mpfr", "mpc", "isl", 
 @dataclass(frozen=True)
 class Target:
     chip: str
-    flags: tuple[str, ...]  # pico-sdk's for the chip, which make the driver pick the multilib
+    flags: tuple[str, ...]  # what firmware for the chip is compiled with, which make the driver pick the multilib
+
+
+def _list(names: Iterable[str], last: str = " and ", between: str = ", ") -> str:
+    """names as a sentence lists them: "a, b and c"."""
+    *most, final = names
+    return between.join(most) + last + final if most else final
 
 
 # The multilibs kept, as GCC names them (-print-multi-directory), with the chip each is for: the RP2040's
-# Cortex-M0+ (no FPU), and the RP2350's Cortex-M33 in Arm mode (its FPU with the soft-float calling
-# convention, as pico-sdk builds it; simee-core#111).
+# Cortex-M0+ (no FPU); the Cortex-M3 (no FPU) of the STM32F103, STM32F205 and STM32L151, and the STM32F4's Cortex-M4F
+# (its single-precision FPU with the hard-float calling convention), simee-toolchains#1; and the RP2350's
+# Cortex-M33 in Arm mode (its FPU with the soft-float calling convention, as pico-sdk builds it;
+# simee-core#111). A Cortex-M4 compiled without the FPU flags needs thumb/v7e-m/nofp, which isn't kept.
 MULTILIBS = {
     "thumb/v6-m/nofp": Target("RP2040's Cortex-M0+", ("-mcpu=cortex-m0plus", "-mthumb", "-mfloat-abi=soft")),
+    "thumb/v7-m/nofp": Target("STM32F1, F2 and L1's Cortex-M3", ("-mcpu=cortex-m3", "-mthumb")),
+    "thumb/v7e-m+fp/hard": Target("STM32F4's Cortex-M4F", (
+        "-mcpu=cortex-m4", "-mthumb", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard")),
     "thumb/v8-m.main+fp/softfp": Target("RP2350's Cortex-M33", (
         "-mcpu=cortex-m33", "-mthumb", "-march=armv8-m.main+fp+dsp", "-mfloat-abi=softfp", "-mcmse")),
 }
-CHIPS = " and the ".join(t.chip for t in MULTILIBS.values())  # "for the {CHIPS}"
-MULTILIB_LIST = " and ".join(MULTILIBS)
+CHIPS = _list((t.chip for t in MULTILIBS.values()), " and the ", ", the ")  # "for the {CHIPS}"
+MULTILIB_LIST = _list(MULTILIBS)
 SOURCES_CACHE = cache.ARM_GCC_SOURCES  # under kicad-bundle's download cache, pruned by cache.prune
 # The macOS x86_64 programs are built by simee (arm_toolchain/build.py), so the release also carries the
 # scripts that build them, beside Arm's snapshot they are built from.

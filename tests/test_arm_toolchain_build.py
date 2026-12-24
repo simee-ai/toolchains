@@ -202,7 +202,7 @@ def test_notice_names_both_of_arms_downloads_the_build_and_the_sources():
     text = build.notice()
     arm64 = BINARIES[build.TARGET_FROM]
     for s in (arm64.url, arm64.sha256, SOURCE.url, SOURCE.sha256, SOURCE.archive, components.BUILD_SCRIPTS,
-              "x86_64", "thumb/v6-m/nofp", "GPL-3.0-or-later", "COPYING.NEWLIB", "LGPL-3.0-or-later", "zstd"):
+              "x86_64", *components.MULTILIBS, "GPL-3.0-or-later", "COPYING.NEWLIB", "LGPL-3.0-or-later", "zstd"):
         assert s in text
     assert "MinGW" not in text
 

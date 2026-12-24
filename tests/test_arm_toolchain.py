@@ -12,7 +12,7 @@ from arm_toolchain.components import BINARIES, RELEASE
 from archives import targz, zip_
 
 ARM_TOP = "arm-gnu-toolchain-15.2.rel1-darwin-arm64-arm-none-eabi"
-# A few files of each kind in Arm's release, and whether an RP2040 or RP2350 build needs them.
+# A few files of each kind in Arm's release, and whether a build for one of the chips (components.MULTILIBS) needs them.
 ARM_FILES = {
     "bin/arm-none-eabi-gcc": True, "bin/arm-none-eabi-gcc-15.2.1": True, "bin/arm-none-eabi-g++": True,
     "bin/arm-none-eabi-c++": False, "bin/arm-none-eabi-as": True, "bin/arm-none-eabi-ld.bfd": True,
@@ -27,14 +27,25 @@ ARM_FILES = {
     "arm-none-eabi/lib/thumb/v6-m/nofp/libc.a": True, "arm-none-eabi/lib/thumb/v6-m/nofp/nosys.specs": True,
     "arm-none-eabi/lib/thumb/v8-m.main+fp/softfp/libc.a": True,
     "arm-none-eabi/lib/thumb/v8-m.main+fp/softfp/libstdc++.a": True,
+    "arm-none-eabi/lib/thumb/v7-m/nofp/libc.a": True, "arm-none-eabi/lib/thumb/v7-m/nofp/libc_nano.a": True,
+    "arm-none-eabi/lib/thumb/v7-m/nofp/libstdc++.a": True, "arm-none-eabi/lib/thumb/v7-m/nofp/libstdc++_nano.a": True,
+    "arm-none-eabi/lib/thumb/v7e-m+fp/hard/libc.a": True, "arm-none-eabi/lib/thumb/v7e-m+fp/hard/libc_nano.a": True,
+    "arm-none-eabi/lib/thumb/v7e-m+fp/hard/libstdc++.a": True,
+    "arm-none-eabi/lib/thumb/v7e-m+fp/hard/libstdc++_nano.a": True,
     "arm-none-eabi/lib/thumb/v8-m.main+fp/hard/libc.a": False, "arm-none-eabi/lib/thumb/v8-m.main/nofp/libc.a": False,
-    "arm-none-eabi/lib/thumb/v7e-m+fp/hard/libc.a": False, "arm-none-eabi/lib/libc.a": False,
+    "arm-none-eabi/lib/thumb/v7e-m/nofp/libc.a": False, "arm-none-eabi/lib/thumb/v7e-m+fp/softfp/libc.a": False,
+    "arm-none-eabi/lib/thumb/v7e-m+dp/hard/libc.a": False, "arm-none-eabi/lib/thumb/v7/nofp/libc.a": False,
+    "arm-none-eabi/lib/libc.a": False,
     "arm-none-eabi/lib/nosys.specs": True, "arm-none-eabi/lib/nano.specs": True,
     "lib/gcc/arm-none-eabi/15.2.1/include/stdint.h": True, "lib/gcc/arm-none-eabi/15.2.1/include-fixed/README": True,
     "lib/gcc/arm-none-eabi/15.2.1/thumb/v6-m/nofp/libgcc.a": True,
     "lib/gcc/arm-none-eabi/15.2.1/thumb/v8-m.main+fp/softfp/libgcc.a": True,
     "lib/gcc/arm-none-eabi/15.2.1/thumb/v8-m.main+fp/softfp/crti.o": True,
-    "lib/gcc/arm-none-eabi/15.2.1/thumb/v7-m/nofp/libgcc.a": False,
+    "lib/gcc/arm-none-eabi/15.2.1/thumb/v7-m/nofp/libgcc.a": True,
+    "lib/gcc/arm-none-eabi/15.2.1/thumb/v7-m/nofp/crti.o": True,
+    "lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/libgcc.a": True,
+    "lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crti.o": True,
+    "lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m/nofp/libgcc.a": False,
     "lib/gcc/arm-none-eabi/15.2.1/libgcc.a": False, "lib/gcc/arm-none-eabi/15.2.1/plugin/include/tree.h": False,
     "share/doc/gcc/index.html": False, "share/gdb/python/gdb/__init__.py": False,
     "15.2.rel1-darwin-arm64-arm-none-eabi-manifest.txt": True, "manifest.txt": True, ".version": False,
@@ -64,7 +75,7 @@ def test_release_assets_are_named_after_arms_release_and_the_host():
 
 
 @pytest.mark.parametrize("rel,wanted", ARM_FILES.items())
-def test_only_what_an_rp2040_or_rp2350_build_runs_and_links_is_kept(rel, wanted):
+def test_only_what_a_build_for_the_kept_multilibs_runs_and_links_is_kept(rel, wanted):
     assert package.kept(rel) == wanted
 
 
@@ -74,13 +85,29 @@ def test_each_multilib_keeps_its_newlib_and_libgcc():
     assert package.kept("lib/gcc/arm-none-eabi/15.2.1/thumb/v8-m.main+fp/softfp/crti.o", ("thumb/v8-m.main+fp/softfp",))
 
 
-def test_the_multilibs_kept_are_the_ones_pico_sdk_builds_the_rp2040_and_rp2350_for():
-    """pico-sdk's flags for each chip: arm-none-eabi-gcc -print-multi-directory picks the multilib (15.2.rel1)."""
+def test_the_multilibs_kept_are_the_ones_the_chips_flags_pick():
+    """pico-sdk's flags for the RP2040 and RP2350, and the STM32s' (simee-toolchains#1): with each,
+    arm-none-eabi-gcc -print-multi-directory picks the multilib (15.3.rel2)."""
     assert {m: t.flags for m, t in components.MULTILIBS.items()} == {
         "thumb/v6-m/nofp": ("-mcpu=cortex-m0plus", "-mthumb", "-mfloat-abi=soft"),
+        "thumb/v7-m/nofp": ("-mcpu=cortex-m3", "-mthumb"),
+        "thumb/v7e-m+fp/hard": ("-mcpu=cortex-m4", "-mthumb", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"),
         "thumb/v8-m.main+fp/softfp": ("-mcpu=cortex-m33", "-mthumb", "-march=armv8-m.main+fp+dsp",
                                       "-mfloat-abi=softfp", "-mcmse"),
     }
+
+
+def test_the_chips_and_multilibs_are_listed_as_a_sentence_names_them():
+    """In THIRD-PARTY.txt, the release notes and the check's output: "for the {CHIPS}"."""
+    assert components.CHIPS == ("RP2040's Cortex-M0+, the STM32F1, F2 and L1's Cortex-M3, the STM32F4's Cortex-M4F "
+                                "and the RP2350's Cortex-M33")
+    assert components.MULTILIB_LIST == ("thumb/v6-m/nofp, thumb/v7-m/nofp, thumb/v7e-m+fp/hard "
+                                        "and thumb/v8-m.main+fp/softfp")
+
+
+# The multilib the real driver picks for each chip's -mcpu, with the flags of components.MULTILIBS.
+PICKS = {"-mcpu=cortex-m0plus": "thumb/v6-m/nofp", "-mcpu=cortex-m3": "thumb/v7-m/nofp",
+         "-mcpu=cortex-m4": "thumb/v7e-m+fp/hard", "-mcpu=cortex-m33": "thumb/v8-m.main+fp/softfp"}
 
 
 def _fake_toolchain(monkeypatch, picks: dict[str, str]) -> list[tuple]:
@@ -107,20 +134,26 @@ def _fake_toolchain(monkeypatch, picks: dict[str, str]) -> list[tuple]:
 
 
 def test_the_check_compiles_and_links_c_and_cpp_for_every_multilibs_chip(monkeypatch, tmp_path):
-    picks = {"-mcpu=cortex-m0plus": "thumb/v6-m/nofp", "-mcpu=cortex-m33": "thumb/v8-m.main+fp/softfp"}
-    calls = _fake_toolchain(monkeypatch, picks)
+    """Each against newlib and against newlib-nano (nano.specs, which the Arduino cores use)."""
+    calls = _fake_toolchain(monkeypatch, PICKS)
     check._compile(tmp_path, tmp_path)
     for target in components.MULTILIBS.values():
         flags = target.flags
         assert ("arm-none-eabi-gcc", *flags, "-print-multi-directory") in calls
         for driver, source in (("arm-none-eabi-gcc", "main.c"), ("arm-none-eabi-g++", "main.cpp")):
-            [call] = [c for c in calls if c[0] == driver and c[1:len(flags) + 1] == flags and c[-1].endswith(source)]
-            assert "--specs=nosys.specs" in call
+            links = [c for c in calls if c[0] == driver and c[1:len(flags) + 1] == flags and c[-1].endswith(source)]
+            assert [[a for a in c if a.startswith("--specs=")] for c in links] == [
+                ["--specs=nosys.specs"], ["--specs=nano.specs", "--specs=nosys.specs"]]
+    elfs = [c[c.index("-o") + 1] for c in calls if "-o" in c]
+    images = [c[-1] for c in calls if c[0] == "arm-none-eabi-objcopy"]
+    assert len(set(elfs)) == len(set(images)) == len(components.MULTILIBS) * 4  # no program overwrites another
 
 
-def test_the_check_fails_when_the_driver_picks_another_multilib_for_a_chip(monkeypatch, tmp_path):
-    _fake_toolchain(monkeypatch, {"-mcpu=cortex-m0plus": "thumb/v6-m/nofp", "-mcpu=cortex-m33": "thumb/v8-m.main/nofp"})
-    with pytest.raises(RuntimeError, match=r"thumb/v8-m.main/nofp multilib for the RP2350"):
+@pytest.mark.parametrize("cpu,picked,chip", [("-mcpu=cortex-m33", "thumb/v8-m.main/nofp", "RP2350"),
+                                             ("-mcpu=cortex-m4", "thumb/v7e-m/nofp", "STM32F4")])
+def test_the_check_fails_when_the_driver_picks_another_multilib_for_a_chip(monkeypatch, tmp_path, cpu, picked, chip):
+    _fake_toolchain(monkeypatch, {**PICKS, cpu: picked})
+    with pytest.raises(RuntimeError, match=rf"{picked} multilib for the {chip}"):
         check._compile(tmp_path, tmp_path)
 
 
@@ -204,8 +237,8 @@ def test_notice_names_arms_download_the_trim_and_the_source_asset():
     text = package.notice("windows-x86_64")
     b = BINARIES["windows-x86_64"]
     assert b.url in text and b.sha256 in text and RELEASE in text
-    assert "thumb/v6-m/nofp" in text and "thumb/v8-m.main+fp/softfp" in text and components.SOURCE.archive in text
-    assert "RP2350" in text
+    assert all(m in text for m in PICKS.values()) and components.SOURCE.archive in text
+    assert "RP2350" in text and "STM32F4" in text
     for licence in ("GPL-3.0-or-later", "Runtime Library Exception", "LGPL-3.0-or-later", "COPYING.NEWLIB",
                     "BSD-3-Clause"):  # zstd, linked into the compilers from 15.3
         assert licence in text
@@ -243,12 +276,12 @@ def test_release_notes_list_the_checksums_to_pin_and_the_sources():
     text = publish.release_notes("https://run/1", sums)
     assert sums.strip() in text and "https://run/1" in text
     assert components.SOURCE.archive in text and "macOS x86_64" in text
-    assert "thumb/v6-m/nofp" in text and "thumb/v8-m.main+fp/softfp" in text and "RP2350" in text
+    assert all(m in text for m in PICKS.values()) and "RP2350" in text and "STM32F4" in text
     assert "bin/arm-none-eabi-gcc" in text and components.BUILD_SCRIPTS in text
     assert components.BINARIES["linux-x86_64"].url.rpartition("/")[0] + "/" in text  # where Arm's builds are
 
 
 # The real toolchain, when one is at hand: ARM_TOOLCHAIN=<archive> uv run pytest tests/test_arm_toolchain.py
 @pytest.mark.skipif(not os.environ.get("ARM_TOOLCHAIN"), reason="ARM_TOOLCHAIN (a packaged archive) not set")
-def test_a_packaged_toolchain_compiles_for_the_rp2040_and_rp2350_from_a_copy_with_an_empty_path():
+def test_a_packaged_toolchain_links_for_every_kept_multilib_from_a_copy_with_an_empty_path():
     check.check(Path(os.environ["ARM_TOOLCHAIN"]))

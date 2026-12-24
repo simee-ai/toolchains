@@ -65,8 +65,8 @@ def main(argv=None) -> int:
     p.add_argument("--no-check", dest="check", action="store_false",
                    help="skip compiling with the archive (done only for this machine's host)")
 
-    c = sub.add_parser("check", help="compile for the RP2040 and RP2350 with a toolchain archive, unpacked elsewhere, "
-                       "with an empty PATH")
+    c = sub.add_parser("check", help="compile and link for every kept multilib with a toolchain archive, unpacked "
+                       "elsewhere, with an empty PATH")
     c.add_argument("archive", type=Path)
 
     sub.add_parser("sources", parents=[common], help="the release's source assets: Arm's source snapshot, and "

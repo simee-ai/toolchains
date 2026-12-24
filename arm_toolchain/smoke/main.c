@@ -1,7 +1,7 @@
-/* Links against newlib (memset, strlen) and libgcc (the M0+ has no divide instruction). */
+/* Links against newlib (memset, strlen) and libgcc: no Cortex-M here divides 64 bits by itself. */
 #include <string.h>
 
-volatile unsigned divisor = 3;
+volatile unsigned long long divisor = 3;
 char buffer[16];
 
 int main(void) {
